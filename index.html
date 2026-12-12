@@ -1,0 +1,913 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FactorCraft: Visualisasi Ubin Aljabar & Pemfaktoran</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & Fira Code -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tone.js untuk Audio Sintetis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Space Grotesk"', 'sans-serif'],
+                        mono: ['"Fira Code"', 'monospace'],
+                    },
+                    colors: {
+                        violetbrand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            900: '#4c1d95',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #faf8ff;
+            color: #1e1b4b;
+            overflow-x: hidden;
+        }
+        .math-font {
+            font-family: 'Fira Code', monospace;
+        }
+        .panel-view {
+            display: none;
+            animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .panel-view.active {
+            display: block;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.98) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        /* Ubin Aljabar Styling */
+        .tile-x2 {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            border: 2px solid #3730a3;
+        }
+        .tile-x {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            border: 2px solid #065f46;
+        }
+        .tile-1 {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+            border: 2px solid #92400e;
+        }
+        #gameCanvas {
+            background: radial-gradient(circle at top, #2e1065 0%, #0f172a 100%);
+            border-radius: 1.25rem;
+            width: 100%;
+            height: 400px;
+            display: block;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navbar -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-purple-100 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-lg shadow-violet-500/30">
+                    <i class="fa-solid fa-cubes-stacked text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl text-slate-900 leading-none">Factor<span class="text-violet-600">Craft</span></h1>
+                    <p class="text-xs text-slate-500 font-medium">Pemfaktoran Aljabar Visual</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <div class="flex items-center bg-violet-50 border border-violet-200 px-3.5 py-1.5 rounded-full text-violet-800 text-xs sm:text-sm font-bold">
+                    <i class="fa-solid fa-gem text-fuchsia-500 mr-1.5"></i>
+                    <span id="gemCount">0</span> Permata
+                </div>
+                <button onclick="toggleSound()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition" title="Atur Suara">
+                    <i id="audioStatusIcon" class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 5 Menu Navigasi Utama -->
+        <nav class="bg-purple-50/60 border-t border-purple-100 overflow-x-auto">
+            <div class="max-w-7xl mx-auto px-4 py-2 flex space-x-2 min-w-max">
+                <button onclick="switchView('materi')" id="nav-materi" class="menu-tab active px-4 py-2 rounded-xl text-sm font-bold bg-violet-600 text-white shadow-sm transition flex items-center space-x-2">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>1. Materi & Ubin Aljabar</span>
+                </button>
+                <button onclick="switchView('soal')" id="nav-soal" class="menu-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-purple-100/70 transition flex items-center space-x-2">
+                    <i class="fa-solid fa-clipboard-question"></i>
+                    <span>2. Latihan Soal</span>
+                </button>
+                <button onclick="switchView('kuis')" id="nav-kuis" class="menu-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-purple-100/70 transition flex items-center space-x-2">
+                    <i class="fa-solid fa-bolt-lightning"></i>
+                    <span>3. Kuis Kilat</span>
+                </button>
+                <button onclick="switchView('game')" id="nav-game" class="menu-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-purple-100/70 transition flex items-center space-x-2">
+                    <i class="fa-solid fa-puzzle-piece"></i>
+                    <span>4. Game Rakit Faktor</span>
+                </button>
+                <button onclick="switchView('refleksi')" id="nav-refleksi" class="menu-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-purple-100/70 transition flex items-center space-x-2">
+                    <i class="fa-solid fa-book-journal-whills"></i>
+                    <span>5. Refleksi</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ==================== 1. MATERI & SIMULATOR UBIN ALJABAR ==================== -->
+        <section id="view-materi" class="panel-view active space-y-6">
+            <div class="bg-gradient-to-r from-violet-700 via-purple-700 to-fuchsia-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="relative z-10 max-w-2xl">
+                    <span class="bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">Pendekatan Geometris</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold mt-2">Pemfaktoran dengan Ubin Aljabar</h2>
+                    <p class="text-purple-100 text-sm sm:text-base mt-2 leading-relaxed">
+                        Memfaktorkan bentuk kuadrat <span class="math-font font-bold bg-black/25 px-2 py-0.5 rounded text-amber-300">x² + bx + c</span> sama artinya dengan menyusun potongan persegi dan persegi panjang menjadi satu <strong>Persegi Panjang Utuh</strong>! Panjang dan lebarnya adalah faktor-faktornya.
+                    </p>
+                </div>
+                <i class="fa-solid fa-border-all text-9xl text-white/10 absolute -bottom-4 -right-4"></i>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Kiri: Simulator Interaktif Ubin Persegi Panjang -->
+                <div class="lg:col-span-7 bg-white p-6 rounded-3xl border border-purple-100 shadow-sm space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-lg flex items-center space-x-2">
+                                <i class="fa-solid fa-table-cells text-violet-600"></i>
+                                <span>Lab Ubin Aljabar Interaktif</span>
+                            </h3>
+                            <p class="text-xs text-slate-500">Geser nilai <b>p</b> dan <b>q</b> untuk melihat bagaimana luas persegi panjang membentuk faktorisasi!</p>
+                        </div>
+                        <span id="tileFactorBadge" class="math-font text-sm font-bold bg-violet-100 text-violet-800 px-3 py-1.5 rounded-xl border border-violet-200">
+                            (x + 2)(x + 3)
+                        </span>
+                    </div>
+
+                    <!-- Kontrol Slider p dan q -->
+                    <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                        <div>
+                            <label class="text-xs font-bold text-slate-700 flex justify-between">
+                                <span>Sisi Kanan (+p):</span> <span id="tilePVal" class="text-violet-600 font-mono font-bold">2</span>
+                            </label>
+                            <input type="range" id="sliderTileP" min="1" max="5" value="2" oninput="renderAlgebraTiles()" class="w-full accent-violet-600 mt-1">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-700 flex justify-between">
+                                <span>Sisi Bawah (+q):</span> <span id="tileQVal" class="text-violet-600 font-mono font-bold">3</span>
+                            </label>
+                            <input type="range" id="sliderTileQ" min="1" max="5" value="3" oninput="renderAlgebraTiles()" class="w-full accent-violet-600 mt-1">
+                        </div>
+                    </div>
+
+                    <!-- Visual Grid Ubin Aljabar -->
+                    <div class="bg-slate-900 p-5 rounded-2xl overflow-x-auto flex flex-col items-center justify-center min-h-[260px]">
+                        <div id="algebraTileGrid" class="inline-grid gap-1.5 p-2 bg-slate-800/80 rounded-xl border border-slate-700">
+                            <!-- Di-render otomatis via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Kesimpulan Persamaan Luas -->
+                    <div id="tileSummaryBox" class="bg-violet-50 border border-violet-200 p-4 rounded-2xl text-center space-y-1">
+                        <!-- Diisi otomatis -->
+                    </div>
+                </div>
+
+                <!-- Kanan: Ringkasan 3 Aturan Emas Pemfaktoran -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="bg-white p-6 rounded-3xl border border-purple-100 shadow-sm space-y-2.5">
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">Pola 1: Faktor Persekutuan</span>
+                        <h4 class="font-bold text-slate-900 text-base">Keluarkan FPB Suku</h4>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Selalu cek terlebih dahulu apakah semua suku memiliki faktor pembagi yang sama.
+                        </p>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 math-font text-xs text-slate-800">
+                            8x² - 12x = <strong>4x(2x - 3)</strong>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-3xl border border-purple-100 shadow-sm space-y-2.5">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg">Pola 2: Selisih Kuadrat</span>
+                        <h4 class="font-bold text-slate-900 text-base">Bentuk a² - b²</h4>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Dua bilangan kuadrat yang dikurangkan langsung terpecah menjadi tanda (+) dan (-).
+                        </p>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 math-font text-xs text-slate-800">
+                            16x² - 81 = <strong>(4x + 9)(4x - 9)</strong>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-3xl border border-purple-100 shadow-sm space-y-2.5">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg">Pola 3: Trik Tanda Kuadrat</span>
+                        <h4 class="font-bold text-slate-900 text-base">Menebak Tanda (x ± p)(x ± q)</h4>
+                        <ul class="text-xs text-slate-600 space-y-1.5">
+                            <li>• Jika konstanta <strong>c positif (+)</strong>: kedua faktor bertanda <strong>sama</strong> (mengikuti tanda <i>b</i>).</li>
+                            <li>• Jika konstanta <strong>c negatif (-)</strong>: kedua faktor bertanda <strong>berlawanan</strong> (satu +, satu -).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. LATIHAN SOAL BERTAHAP ==================== -->
+        <section id="view-soal" class="panel-view space-y-6">
+            <div class="bg-white p-6 sm:p-8 rounded-3xl border border-purple-100 shadow-sm">
+                <div class="border-b border-slate-100 pb-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-900">Latihan Pemfaktoran Bertahap</h2>
+                        <p class="text-slate-500 text-sm mt-1">Uji pemahamanmu dalam memfaktorkan berbagai bentuk aljabar. Klik jawaban untuk memeriksa hasil dan pembahasannya.</p>
+                    </div>
+                    <span class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1.5 rounded-full self-start sm:self-center">
+                        +15 Permata / Soal
+                    </span>
+                </div>
+
+                <div id="soalListContainer" class="space-y-6">
+                    <!-- Dirender oleh JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. KUIS KILAT ==================== -->
+        <section id="view-kuis" class="panel-view">
+            <div class="max-w-2xl mx-auto bg-white rounded-3xl border border-purple-100 shadow-sm overflow-hidden">
+                <!-- Layar Pembuka Kuis -->
+                <div id="kuisWelcome" class="p-8 sm:p-12 text-center space-y-6">
+                    <div class="w-20 h-20 rounded-3xl bg-violet-100 text-violet-600 flex items-center justify-center text-4xl mx-auto shadow-inner">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Kuis Kilat Pemfaktoran</h2>
+                        <p class="text-slate-500 text-sm mt-2 max-w-md mx-auto">
+                            Selesaikan 8 tantangan pemfaktoran aljabar dengan cepat dan akurat untuk mengumpulkan permata!
+                        </p>
+                    </div>
+                    <button onclick="mulaiKuisKilat()" class="px-8 py-4 bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-2xl shadow-lg shadow-violet-500/30 transition transform hover:-translate-y-0.5">
+                        Mulai Kuis Sekarang <i class="fa-solid fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+
+                <!-- Layar Aktif Kuis -->
+                <div id="kuisBody" class="hidden p-6 sm:p-8 space-y-6">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Pertanyaan <span id="kuisStepNum" class="text-slate-900">1</span> dari 8</span>
+                        <span class="bg-violet-50 text-violet-700 border border-violet-200 px-3 py-1 rounded-full text-xs font-bold">
+                            Benar: <span id="kuisCorrectCount">0</span>
+                        </span>
+                    </div>
+
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div id="kuisBar" class="bg-violet-600 h-full transition-all duration-300" style="width: 12.5%"></div>
+                    </div>
+
+                    <div class="bg-slate-900 text-white p-6 rounded-2xl text-center space-y-2">
+                        <span class="text-xs text-fuchsia-300 font-bold uppercase tracking-wider">Bentuk faktor dari:</span>
+                        <div id="kuisSoalText" class="text-2xl sm:text-3xl font-bold math-font">x² + 9x + 20</div>
+                    </div>
+
+                    <div id="kuisPilihanGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Opsi di-render via JS -->
+                    </div>
+                </div>
+
+                <!-- Layar Hasil Kuis -->
+                <div id="kuisSelesai" class="hidden p-8 sm:p-12 text-center space-y-6">
+                    <div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl mx-auto">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Kuis Selesai!</h2>
+                        <p class="text-slate-500 text-sm mt-1">Ini hasil evaluasi pemfaktoranmu:</p>
+                    </div>
+                    <div class="bg-violet-50 border border-violet-200 p-6 rounded-2xl max-w-xs mx-auto">
+                        <div class="text-xs font-bold uppercase text-violet-600">Skor Akhir</div>
+                        <div id="kuisSkorAkhir" class="text-5xl font-bold text-slate-900 my-2">100</div>
+                        <div id="kuisPermataBonus" class="text-xs font-bold text-emerald-600">+80 Permata Diraih!</div>
+                    </div>
+                    <button onclick="mulaiKuisKilat()" class="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl transition">
+                        <i class="fa-solid fa-rotate-right mr-2"></i> Ulangi Kuis
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. GAME INTERAKTIF: RAKIT FAKTOR ==================== -->
+        <section id="view-game" class="panel-view space-y-4">
+            <div class="bg-white p-6 rounded-3xl border border-purple-100 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                    <div>
+                        <span class="bg-fuchsia-100 text-fuchsia-800 text-xs font-bold px-2.5 py-1 rounded-lg uppercase">Arcade Tangkap Faktor</span>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">Factor Catcher: Tangkap Faktor yang Benar!</h2>
+                        <p class="text-slate-500 text-xs sm:text-sm">Gerakkan keranjang magnet di bawah (geser/sentuh atau tombol panah) untuk menangkap kapsul faktor yang cocok dengan persamaan target!</p>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-slate-100 px-4 py-2 rounded-xl text-center">
+                            <span class="text-xs text-slate-500 block">Skor</span>
+                            <span id="catcherScore" class="font-bold text-slate-900 text-lg">0</span>
+                        </div>
+                        <div class="bg-rose-50 px-4 py-2 rounded-xl text-center border border-rose-100">
+                            <span class="text-xs text-rose-500 block">Nyawa</span>
+                            <span id="catcherLives" class="font-bold text-rose-600 text-lg">❤️❤️❤️</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Target Persamaan -->
+                <div class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl mb-3 flex flex-col sm:flex-row items-center justify-between gap-2 border border-purple-500/30">
+                    <span class="text-xs font-bold uppercase tracking-wider text-fuchsia-300">
+                        <i class="fa-solid fa-bullseye mr-1.5"></i> Tangkap Faktor Dari:
+                    </span>
+                    <div id="catcherTargetEq" class="text-xl sm:text-2xl font-bold text-amber-300 math-font">
+                        Klik Mulai Main
+                    </div>
+                    <span class="text-xs text-slate-400">Hindari faktor jebakan!</span>
+                </div>
+
+                <!-- Canvas Game -->
+                <div class="relative w-full">
+                    <canvas id="gameCanvas"></canvas>
+
+                    <div id="catcherOverlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center text-white">
+                        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-600 flex items-center justify-center text-3xl mb-4 shadow-lg">
+                            <i class="fa-solid fa-magnet"></i>
+                        </div>
+                        <h3 id="catcherOverlayTitle" class="text-2xl font-bold mb-2">Siap Menangkap Faktor?</h3>
+                        <p id="catcherOverlayDesc" class="text-slate-300 text-sm max-w-md mb-6">
+                            Geser kursor atau sentuh layar untuk menggerakkan penangkap di bagian bawah. Tangkap faktor yang benar dan hindari yang salah!
+                        </p>
+                        <button onclick="startCatcherGame()" class="px-8 py-3.5 bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-bold rounded-2xl shadow-lg transition transform hover:scale-105">
+                            <i class="fa-solid fa-play mr-2"></i> Mulai Permainan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 5. REFLEKSI PEMBELAJARAN ==================== -->
+        <section id="view-refleksi" class="panel-view">
+            <div class="max-w-3xl mx-auto bg-white p-6 sm:p-10 rounded-3xl border border-purple-100 shadow-sm space-y-6">
+                <div class="border-b border-slate-100 pb-5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-violet-600 bg-violet-50 px-3 py-1 rounded-full">Catatan Belajar</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">Refleksi Materi Pemfaktoran</h2>
+                    <p class="text-slate-500 text-sm mt-1">Tuliskan refleksimu setelah menggunakan visualisasi Ubin Aljabar, latihan soal, kuis, dan permainan.</p>
+                </div>
+
+                <form onsubmit="prosesRefleksi(event)" class="space-y-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Nama Lengkap</label>
+                            <input type="text" id="refNamaSiswa" required placeholder="Nama lengkapmu..." class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-violet-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Kelas</label>
+                            <input type="text" id="refKelasSiswa" required placeholder="Contoh: VIII-C" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-violet-500 outline-none text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-800 mb-2">Seberapa terbantu kamu dengan visualisasi Ubin Aljabar untuk memahami pemfaktoran?</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="bantuan" value="Sangat Terbantu & Jelas" class="peer sr-only" required>
+                                <div class="p-3.5 rounded-2xl border-2 border-slate-200 peer-checked:border-violet-600 peer-checked:bg-violet-50 text-center transition">
+                                    <div class="text-2xl mb-1">🌟</div>
+                                    <div class="text-xs font-bold">Sangat Jelas</div>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="bantuan" value="Cukup Membantu" class="peer sr-only">
+                                <div class="p-3.5 rounded-2xl border-2 border-slate-200 peer-checked:border-violet-600 peer-checked:bg-violet-50 text-center transition">
+                                    <div class="text-2xl mb-1">😊</div>
+                                    <div class="text-xs font-bold">Cukup Jelas</div>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="bantuan" value="Masih Perlu Latihan" class="peer sr-only">
+                                <div class="p-3.5 rounded-2xl border-2 border-slate-200 peer-checked:border-violet-600 peer-checked:bg-violet-50 text-center transition">
+                                    <div class="text-2xl mb-1">✍️</div>
+                                    <div class="text-xs font-bold">Perlu Latihan</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-800 mb-1.5">Jelaskan dengan bahasamu sendiri: Bagaimana cara menentukan dua bilangan p dan q saat memfaktorkan x² + bx + c?</label>
+                        <textarea id="refIsiCatatan" rows="3" required placeholder="Tuliskan pemahamanmu di sini..." class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-violet-500 outline-none text-sm"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full py-4 bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-2xl shadow-lg shadow-violet-500/25 transition">
+                        <i class="fa-solid fa-floppy-disk mr-2"></i> Simpan Jurnal Refleksi
+                    </button>
+                </form>
+
+                <!-- Hasil Refleksi -->
+                <div id="hasilRefleksiCard" class="hidden bg-violet-50 border-2 border-violet-200 p-5 rounded-2xl space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-violet-900 text-sm"><i class="fa-solid fa-check-circle text-emerald-600 mr-1.5"></i> Ringkasan Refleksi Siap Salin</span>
+                        <button onclick="copyCatatanRefleksi()" class="px-3 py-1.5 bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold rounded-lg transition">
+                            <i class="fa-regular fa-copy mr-1"></i> Salin Teks
+                        </button>
+                    </div>
+                    <pre id="hasilRefleksiPre" class="bg-white p-4 rounded-xl border border-violet-200 text-xs font-mono text-slate-700 whitespace-pre-wrap"></pre>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toastAlert" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center space-x-3 border border-purple-500/30">
+            <i id="toastAlertIcon" class="fa-solid fa-circle-info text-fuchsia-400"></i>
+            <span id="toastAlertText" class="text-sm font-semibold">Notifikasi</span>
+        </div>
+    </div>
+
+    <footer class="bg-white border-t border-purple-100 py-5 mt-12 text-center text-xs text-slate-500">
+        <p class="font-semibold text-slate-700">FactorCraft Interactive &copy; 2026 — Media Pembelajaran Pemfaktoran Aljabar</p>
+    </footer>
+
+    <!-- ==================== SCRIPT LOGIKA ==================== -->
+    <script>
+        // --- AUDIO & NOTIFIKASI ---
+        let soundOn = true;
+        let synthTone = null;
+
+        function triggerSound(type) {
+            if (!soundOn) return;
+            try {
+                if (!synthTone && typeof Tone !== 'undefined') {
+                    synthTone = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synthTone.volume.value = -9;
+                }
+                if (Tone.context.state !== 'running') Tone.start();
+                if (type === 'good') synthTone.triggerAttackRelease(["C5", "E5", "G5"], "16n");
+                else if (type === 'bad') synthTone.triggerAttackRelease(["C3", "F#2"], "8n");
+                else if (type === 'click') synthTone.triggerAttackRelease("B4", "32n");
+                else if (type === 'celebrate') synthTone.triggerAttackRelease(["C5", "G5", "B5", "C6"], "8n");
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundOn = !soundOn;
+            document.getElementById('audioStatusIcon').className = soundOn ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-slate-400';
+            showAlert(soundOn ? 'Suara diaktifkan' : 'Suara dimatikan');
+        }
+
+        function showAlert(msg, kind = 'info') {
+            const box = document.getElementById('toastAlert');
+            const icon = document.getElementById('toastAlertIcon');
+            document.getElementById('toastAlertText').textContent = msg;
+            icon.className = kind === 'good' ? 'fa-solid fa-circle-check text-emerald-400' :
+                             kind === 'bad' ? 'fa-solid fa-circle-xmark text-rose-400' : 'fa-solid fa-circle-info text-fuchsia-400';
+            box.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => box.classList.add('translate-y-24', 'opacity-0'), 2800);
+        }
+
+        let gems = 0;
+        function addGems(amount) {
+            gems += amount;
+            document.getElementById('gemCount').textContent = gems;
+        }
+
+        // --- NAVIGASI TAB ---
+        function switchView(viewId) {
+            triggerSound('click');
+            document.querySelectorAll('.panel-view').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.menu-tab').forEach(btn => {
+                btn.classList.remove('bg-violet-600', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'hover:bg-purple-100/70');
+            });
+
+            document.getElementById(`view-${viewId}`).classList.add('active');
+            const activeTab = document.getElementById(`nav-${viewId}`);
+            activeTab.classList.remove('text-slate-600', 'hover:bg-purple-100/70');
+            activeTab.classList.add('bg-violet-600', 'text-white', 'shadow-sm');
+
+            if (viewId === 'game') resizeCatcherCanvas();
+        }
+
+        // --- 1. LAB UBIN ALJABAR ---
+        function renderAlgebraTiles() {
+            const p = parseInt(document.getElementById('sliderTileP').value);
+            const q = parseInt(document.getElementById('sliderTileQ').value);
+
+            document.getElementById('tilePVal').textContent = p;
+            document.getElementById('tileQVal').textContent = q;
+            document.getElementById('tileFactorBadge').textContent = `(x + ${p})(x + ${q})`;
+
+            const grid = document.getElementById('algebraTileGrid');
+            // Kolom: 1 kolom besar untuk x, ditambah p kolom kecil untuk satuan 1
+            grid.style.gridTemplateColumns = `90px repeat(${p}, 34px)`;
+
+            let html = '';
+            // Baris pertama (tinggi 90px untuk x): 1 ubin x^2 + p ubin x vertikal
+            html += `<div class="tile-x2 h-[90px] rounded-lg flex items-center justify-center font-mono font-bold text-lg shadow">x²</div>`;
+            for (let i = 0; i < p; i++) {
+                html += `<div class="tile-x h-[90px] rounded-md flex items-center justify-center font-mono font-bold text-xs shadow">x</div>`;
+            }
+
+            // q baris berikutnya (tinggi 34px untuk satuan 1): 1 ubin x horizontal + p ubin satuan (1)
+            for (let r = 0; r < q; r++) {
+                html += `<div class="tile-x h-[34px] rounded-md flex items-center justify-center font-mono font-bold text-xs shadow">x</div>`;
+                for (let c = 0; c < p; c++) {
+                    html += `<div class="tile-1 h-[34px] rounded-md flex items-center justify-center font-mono font-bold text-xs shadow">1</div>`;
+                }
+            }
+
+            grid.innerHTML = html;
+
+            const b = p + q;
+            const c = p * q;
+            document.getElementById('tileSummaryBox').innerHTML = `
+                <div class="text-xs text-slate-600">Total Ubin: <strong>1 ubin x²</strong> + <strong>${b} ubin x</strong> + <strong>${c} ubin satuan</strong></div>
+                <div class="text-base sm:text-lg font-bold text-violet-900 math-font">
+                    x² + ${b}x + ${c} = (x + ${p})(x + ${q})
+                </div>
+            `;
+        }
+
+        // --- 2. LATIHAN SOAL ---
+        const soalData = [
+            {
+                id: 1,
+                tag: "FPB Suku Aljabar",
+                eq: "15a²b - 20ab²",
+                opts: ["5ab(3a - 4b)", "5a²b²(3 - 4)", "15ab(a - 20b)", "5ab(3b - 4a)"],
+                ans: 0,
+                exp: "FPB dari 15 dan 20 adalah 5. FPB variabel a²b dan ab² adalah ab. Jadi 15a²b - 20ab² = 5ab(3a - 4b)."
+            },
+            {
+                id: 2,
+                tag: "Selisih Dua Kuadrat",
+                eq: "36p² - 1",
+                opts: ["(6p - 1)²", "(6p + 1)(6p - 1)", "(36p + 1)(p - 1)", "(6p + 1)²"],
+                ans: 1,
+                exp: "36p² adalah (6p)² dan 1 adalah 1². Menggunakan a² - b² = (a+b)(a-b) diperoleh (6p + 1)(6p - 1)."
+            },
+            {
+                id: 3,
+                tag: "Kuadrat a = 1",
+                eq: "x² + 3x - 28",
+                opts: ["(x + 7)(x - 4)", "(x - 7)(x + 4)", "(x + 14)(x - 2)", "(x - 7)(x - 4)"],
+                ans: 0,
+                exp: "Dua bilangan yang dikalikan = -28 dan dijumlahkan = +3 adalah +7 dan -4. Jadi faktornya (x + 7)(x - 4)."
+            },
+            {
+                id: 4,
+                tag: "Kuadrat a ≠ 1",
+                eq: "2x² - 5x - 3",
+                opts: ["(2x - 1)(x + 3)", "(2x + 1)(x - 3)", "(2x - 3)(x + 1)", "(2x + 3)(x - 1)"],
+                ans: 1,
+                exp: "a·c = 2 × (-3) = -6. Dua bilangan dikali = -6 dan ditambah = -5 adalah -6 dan +1. Maka 1/2(2x - 6)(2x + 1) = (x - 3)(2x + 1)."
+            }
+        ];
+
+        function renderSoalList() {
+            const container = document.getElementById('soalListContainer');
+            container.innerHTML = soalData.map((s, idx) => `
+                <div class="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-violet-700 bg-violet-100 px-3 py-1 rounded-full">${s.tag}</span>
+                        <span class="text-xs font-bold text-slate-400">Soal #${idx + 1}</span>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-bold text-slate-900 math-font">${s.eq}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        ${s.opts.map((opt, oIdx) => `
+                            <button onclick="cekJawabanSoal(${s.id}, ${oIdx}, this)" class="soal-btn-${s.id} text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-violet-500 font-mono text-sm font-semibold transition">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div id="soalExp-${s.id}" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-900 p-3.5 rounded-xl text-xs sm:text-sm">
+                        <strong><i class="fa-solid fa-lightbulb text-emerald-600 mr-1"></i> Pembahasan:</strong> ${s.exp}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function cekJawabanSoal(id, chosenIdx, btn) {
+            const item = soalData.find(x => x.id === id);
+            if (chosenIdx === item.ans) {
+                triggerSound('good');
+                btn.classList.remove('border-slate-200', 'border-rose-500');
+                btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+                document.getElementById(`soalExp-${id}`).classList.remove('hidden');
+                document.querySelectorAll(`.soal-btn-${id}`).forEach(b => b.disabled = true);
+                addGems(15);
+                showAlert('Jawaban tepat! +15 Permata', 'good');
+            } else {
+                triggerSound('bad');
+                btn.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-800');
+                showAlert('Belum tepat, coba periksa kembali tanda (+/-)!', 'bad');
+            }
+        }
+
+        // --- 3. KUIS KILAT ---
+        const kuisQuestions = [
+            { q: "6x² - 18x", opts: ["6x(x - 3)", "6(x² - 3)", "3x(2x - 9)", "6x(x + 3)"], ans: 0 },
+            { q: "y² - 49", opts: ["(y - 7)²", "(y + 7)(y - 7)", "(y + 49)(y - 1)", "(y + 7)²"], ans: 1 },
+            { q: "x² + 9x + 20", opts: ["(x + 5)(x + 4)", "(x + 10)(x + 2)", "(x - 5)(x - 4)", "(x + 20)(x + 1)"], ans: 0 },
+            { q: "x² - 4x - 21", opts: ["(x + 7)(x - 3)", "(x - 7)(x + 3)", "(x - 21)(x + 1)", "(x - 7)(x - 3)"], ans: 1 },
+            { q: "4a² - 25b²", opts: ["(2a + 5b)(2a - 5b)", "(4a + 5b)(a - 5b)", "(2a - 5b)²", "(2a + 25b)(2a - b)"], ans: 0 },
+            { q: "x² - 11x + 24", opts: ["(x - 6)(x - 4)", "(x - 8)(x - 3)", "(x + 8)(x + 3)", "(x - 12)(x - 2)"], ans: 1 },
+            { q: "3x² + 10x + 3", opts: ["(3x + 3)(x + 1)", "(3x + 1)(x + 3)", "(3x - 1)(x - 3)", "(x + 3)(x + 1)"], ans: 1 },
+            { q: "2p² - 8", opts: ["2(p + 2)(p - 2)", "2(p - 4)²", "(2p + 2)(p - 4)", "2(p + 4)(p - 2)"], ans: 0 }
+        ];
+
+        let kIdx = 0;
+        let kBenar = 0;
+
+        function mulaiKuisKilat() {
+            triggerSound('click');
+            kIdx = 0;
+            kBenar = 0;
+            document.getElementById('kuisWelcome').classList.add('hidden');
+            document.getElementById('kuisSelesai').classList.add('hidden');
+            document.getElementById('kuisBody').classList.remove('hidden');
+            tampilSoalKuis();
+        }
+
+        function tampilSoalKuis() {
+            const qObj = kuisQuestions[kIdx];
+            document.getElementById('kuisStepNum').textContent = kIdx + 1;
+            document.getElementById('kuisCorrectCount').textContent = kBenar;
+            document.getElementById('kuisBar').style.width = `${((kIdx + 1) / kuisQuestions.length) * 100}%`;
+            document.getElementById('kuisSoalText').textContent = qObj.q;
+
+            document.getElementById('kuisPilihanGrid').innerHTML = qObj.opts.map((opt, idx) => `
+                <button onclick="pilihJawabanKuis(${idx})" class="p-4 rounded-2xl border-2 border-slate-200 hover:border-violet-600 hover:bg-violet-50 font-mono font-bold text-slate-800 transition">
+                    ${opt}
+                </button>
+            `).join('');
+        }
+
+        function pilihJawabanKuis(idx) {
+            if (idx === kuisQuestions[kIdx].ans) {
+                triggerSound('good');
+                kBenar++;
+            } else {
+                triggerSound('bad');
+            }
+            kIdx++;
+            if (kIdx < kuisQuestions.length) {
+                tampilSoalKuis();
+            } else {
+                akhiriKuisKilat();
+            }
+        }
+
+        function akhiriKuisKilat() {
+            document.getElementById('kuisBody').classList.add('hidden');
+            document.getElementById('kuisSelesai').classList.remove('hidden');
+            const nilai = Math.round((kBenar / kuisQuestions.length) * 100);
+            const bonusPermata = kBenar * 10;
+            document.getElementById('kuisSkorAkhir').textContent = nilai;
+            document.getElementById('kuisPermataBonus').textContent = `+${bonusPermata} Permata Diraih!`;
+            addGems(bonusPermata);
+            if (nilai >= 75 && typeof confetti === 'function') {
+                triggerSound('celebrate');
+                confetti({ particleCount: 75, spread: 65, origin: { y: 0.6 } });
+            }
+        }
+
+        // --- 4. GAME FACTOR CATCHER ---
+        const catcherLevels = [
+            { eq: "x² + 6x + 5", good: ["(x + 5)", "(x + 1)"], bad: ["(x - 5)", "(x + 6)", "(x - 1)"] },
+            { eq: "x² - 16", good: ["(x + 4)", "(x - 4)"], bad: ["(x - 16)", "(x + 8)", "(x - 2)"] },
+            { eq: "x² - 7x + 10", good: ["(x - 5)", "(x - 2)"], bad: ["(x + 5)", "(x + 2)", "(x - 10)"] },
+            { eq: "3x² + 9x", good: ["3x", "(x + 3)"], bad: ["(x - 3)", "9x", "(3x + 1)"] },
+            { eq: "x² + 2x - 8", good: ["(x + 4)", "(x - 2)"], bad: ["(x - 4)", "(x + 2)", "(x + 8)"] }
+        ];
+
+        const cCanvas = document.getElementById('gameCanvas');
+        const cCtx = cCanvas.getContext('2d');
+        let catcherActive = false;
+        let catcherScore = 0;
+        let catcherLives = 3;
+        let basketX = 200;
+        const basketW = 110;
+        const basketH = 22;
+        let capsules = [];
+        let activeLevel = null;
+        let catcherAnimId = null;
+        let lastDrop = 0;
+
+        function resizeCatcherCanvas() {
+            const rect = cCanvas.parentElement.getBoundingClientRect();
+            cCanvas.width = rect.width;
+            cCanvas.height = 400;
+            basketX = (cCanvas.width - basketW) / 2;
+        }
+
+        function setNextTarget() {
+            activeLevel = catcherLevels[Math.floor(Math.random() * catcherLevels.length)];
+            document.getElementById('catcherTargetEq').textContent = activeLevel.eq;
+        }
+
+        function startCatcherGame() {
+            triggerSound('click');
+            resizeCatcherCanvas();
+            catcherActive = true;
+            catcherScore = 0;
+            catcherLives = 3;
+            capsules = [];
+            updateCatcherHud();
+            setNextTarget();
+            document.getElementById('catcherOverlay').classList.add('hidden');
+            lastDrop = performance.now();
+            if (catcherAnimId) cancelAnimationFrame(catcherAnimId);
+            catcherAnimId = requestAnimationFrame(catcherLoop);
+        }
+
+        function updateCatcherHud() {
+            document.getElementById('catcherScore').textContent = catcherScore;
+            document.getElementById('catcherLives').textContent = '❤️'.repeat(Math.max(0, catcherLives));
+        }
+
+        function moveBasket(clientX) {
+            const rect = cCanvas.getBoundingClientRect();
+            const x = clientX - rect.left - basketW / 2;
+            basketX = Math.max(0, Math.min(cCanvas.width - basketW, x));
+        }
+
+        cCanvas.addEventListener('mousemove', (e) => { if (catcherActive) moveBasket(e.clientX); });
+        cCanvas.addEventListener('touchmove', (e) => {
+            if (catcherActive) {
+                e.preventDefault();
+                moveBasket(e.touches[0].clientX);
+            }
+        }, { passive: false });
+
+        function dropCapsule() {
+            if (!activeLevel) return;
+            const isGood = Math.random() < 0.5;
+            const text = isGood
+                ? activeLevel.good[Math.floor(Math.random() * activeLevel.good.length)]
+                : activeLevel.bad[Math.floor(Math.random() * activeLevel.bad.length)];
+
+            const w = 96;
+            const h = 34;
+            capsules.push({
+                x: Math.random() * (cCanvas.width - w),
+                y: -h,
+                w: w,
+                h: h,
+                vy: 2.0 + (catcherScore / 120),
+                text: text,
+                isGood: isGood
+            });
+        }
+
+        function catcherLoop(now) {
+            if (!catcherActive) return;
+
+            cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+
+            if (now - lastDrop > 1450) {
+                dropCapsule();
+                lastDrop = now;
+            }
+
+            const basketY = cCanvas.height - 42;
+
+            // Gambar Keranjang Magnet
+            cCtx.fillStyle = '#8b5cf6';
+            cCtx.beginPath();
+            cCtx.roundRect(basketX, basketY, basketW, basketH, 10);
+            cCtx.fill();
+            cCtx.strokeStyle = '#ddd6fe';
+            cCtx.lineWidth = 2;
+            cCtx.stroke();
+
+            // Update & gambar kapsul faktor
+            for (let i = capsules.length - 1; i >= 0; i--) {
+                const cap = capsules[i];
+                cap.y += cap.vy;
+
+                cCtx.fillStyle = '#1e293b';
+                cCtx.beginPath();
+                cCtx.roundRect(cap.x, cap.y, cap.w, cap.h, 12);
+                cCtx.fill();
+                cCtx.strokeStyle = '#c084fc';
+                cCtx.lineWidth = 2;
+                cCtx.stroke();
+
+                cCtx.fillStyle = '#ffffff';
+                cCtx.font = 'bold 14px "Fira Code", monospace';
+                cCtx.textAlign = 'center';
+                cCtx.textBaseline = 'middle';
+                cCtx.fillText(cap.text, cap.x + cap.w / 2, cap.y + cap.h / 2);
+
+                // Cek tangkapan keranjang
+                const hitX = cap.x + cap.w > basketX && cap.x < basketX + basketW;
+                const hitY = cap.y + cap.h >= basketY && cap.y <= basketY + basketH;
+
+                if (hitX && hitY) {
+                    if (cap.isGood) {
+                        triggerSound('good');
+                        catcherScore += 10;
+                        addGems(5);
+                        if (catcherScore % 30 === 0) {
+                            capsules = [];
+                            setNextTarget();
+                        }
+                    } else {
+                        triggerSound('bad');
+                        catcherLives--;
+                    }
+                    capsules.splice(i, 1);
+                    updateCatcherHud();
+                    if (catcherLives <= 0) {
+                        catcherActive = false;
+                        document.getElementById('catcherOverlayTitle').textContent = 'Permainan Berakhir!';
+                        document.getElementById('catcherOverlayDesc').textContent = `Skor akhir kamu: ${catcherScore}. Hebat sekali dalam mengenali faktor-faktor aljabar!`;
+                        document.getElementById('catcherOverlay').classList.remove('hidden');
+                        return;
+                    }
+                    continue;
+                }
+
+                // Hapus jika jatuh lewat bawah
+                if (cap.y > cCanvas.height) {
+                    capsules.splice(i, 1);
+                }
+            }
+
+            catcherAnimId = requestAnimationFrame(catcherLoop);
+        }
+
+        // --- 5. REFLEKSI ---
+        function prosesRefleksi(e) {
+            e.preventDefault();
+            triggerSound('celebrate');
+            const nama = document.getElementById('refNamaSiswa').value.trim();
+            const kelas = document.getElementById('refKelasSiswa').value.trim();
+            const bantuan = document.querySelector('input[name="bantuan"]:checked').value;
+            const catatan = document.getElementById('refIsiCatatan').value.trim();
+
+            const output = `JURNAL REFLEKSI PEMFAKTORAN ALJABAR
+==========================================
+Nama Siswa     : ${nama}
+Kelas          : ${kelas}
+Permata Diraih : ${gems} Permata
+Pemahaman Ubin : ${bantuan}
+Penjelasan Siswa:
+"${catatan}"
+==========================================`;
+
+            document.getElementById('hasilRefleksiPre').textContent = output;
+            document.getElementById('hasilRefleksiCard').classList.remove('hidden');
+            addGems(25);
+            showAlert('Jurnal refleksi tersimpan! +25 Permata', 'good');
+        }
+
+        function copyCatatanRefleksi() {
+            const txt = document.getElementById('hasilRefleksiPre').textContent;
+            const tmp = document.createElement('textarea');
+            tmp.value = txt;
+            document.body.appendChild(tmp);
+            tmp.select();
+            document.execCommand('copy');
+            document.body.removeChild(tmp);
+            showAlert('Ringkasan refleksi berhasil disalin!', 'good');
+        }
+
+        // --- INIT ---
+        window.onload = function() {
+            renderAlgebraTiles();
+            renderSoalList();
+        };
+
+        window.addEventListener('resize', () => {
+            if (document.getElementById('view-game').classList.contains('active')) resizeCatcherCanvas();
+        });
+    </script>
+</body>
+</html>
